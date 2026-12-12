@@ -20,6 +20,7 @@
 #include <asnumpy/utils/shape_check.hpp>
 #include <asnumpy/utils/status_handler.hpp>
 #include <fmt/core.h>
+#include <limits>
 #include <stdexcept>
 
 #include <aclnnop/aclnn_all.h>
@@ -245,6 +246,11 @@ NPUArray IsFinite(const NPUArray& x) {
 
 /// Check element-wise infinity of the input array.
 NPUArray IsInf(const NPUArray& x) {
+    // The native infinity predicates reject doubles. Narrowing to float
+    // would turn large finite values into infinities.
+    if (x.aclDtype == ACL_DOUBLE) {
+        return LogicalOr(IsPosInf(x), IsNegInf(x));
+    }
     py::dtype dtype = NPUArray::GetPyDtype(ACL_BOOL);
     return EXECUTE_UNARY_OP(
         x, dtype,
@@ -259,6 +265,9 @@ NPUArray IsInf(const NPUArray& x) {
 
 /// Test element-wise for negative infinity (-inf).
 NPUArray IsNegInf(const NPUArray& x) {
+    if (x.aclDtype == ACL_DOUBLE) {
+        return equal(x, py::float_(-std::numeric_limits<double>::infinity()));
+    }
     py::dtype dtype = NPUArray::GetPyDtype(ACL_BOOL);
     return EXECUTE_UNARY_OP(
         x, dtype,
@@ -273,6 +282,9 @@ NPUArray IsNegInf(const NPUArray& x) {
 
 /// Test element-wise for positive infinity (+inf).
 NPUArray IsPosInf(const NPUArray& x) {
+    if (x.aclDtype == ACL_DOUBLE) {
+        return equal(x, py::float_(std::numeric_limits<double>::infinity()));
+    }
     py::dtype dtype = NPUArray::GetPyDtype(ACL_BOOL);
     return EXECUTE_UNARY_OP(
         x, dtype,
