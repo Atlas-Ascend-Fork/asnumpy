@@ -83,9 +83,12 @@ tar -zcf "${slog_name}" -C /root/ascend log
 log "checking test results ..."
 
 date_time=`date +%Y%m%d`"."`date +%H%M%S`
-if grep -w -e "passed" "./run_test.log"; then
+# Judge by the pytest exit status captured in $pytest_exit_code.
+# Do not grep the log for the word "passed": a failing run still prints
+# e.g. "1 failed, 5 passed", and run_test.log is appended across runs.
+if [ "${pytest_exit_code:-1}" -eq 0 ]; then
   echo "$date_time : run test case success"
 else
-  echo "$date_time : run test case failed"
+  echo "$date_time : run test case failed (pytest exit ${pytest_exit_code:-unknown})"
   exit 1
 fi
