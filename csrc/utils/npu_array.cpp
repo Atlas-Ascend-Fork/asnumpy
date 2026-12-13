@@ -49,20 +49,33 @@ NPUArray::NPUArray(const std::vector<int64_t>& shape, py::dtype dtype) {
     this->aclDtype = GetACLDataType(dtype);
     tensorSize = GetShapeSize(shape);
     auto tensorByteSize = CheckedMul(static_cast<int64_t>(this->tensorSize), GetDataTypeSize(this->aclDtype));
-    this->devicePtr = nullptr;
-    if (tensorByteSize > 0) {
-        auto error = aclrtMalloc(&this->devicePtr, tensorByteSize, ACL_MEM_MALLOC_HUGE_FIRST);
-        ACL_RT_CHECK(error, "aclrtMalloc");
-    }
+    // Build strides before allocating device memory: a std::bad_alloc thrown by
+    // resize() would otherwise leak the block just allocated, because a throwing
+    // constructor never reaches ~NPUArray().
     this->strides.resize(this->shape.size());
     int64_t currentStride = 1; // int64_t: auto would deduce int and truncate large shapes
     for (int64_t i = this->shape.size() - 1; i >= 0; i--) {
         this->strides[i] = currentStride;
         currentStride *= this->shape[i];
     }
+    this->devicePtr = nullptr;
+    this->tensorPtr = nullptr;
+    if (tensorByteSize > 0) {
+        auto error = aclrtMalloc(&this->devicePtr, tensorByteSize, ACL_MEM_MALLOC_HUGE_FIRST);
+        ACL_RT_CHECK(error, "aclrtMalloc");
+    }
     tensorPtr =
         aclCreateTensor(this->shape.data(), this->shape.size(), GetACLDataType(this->dtype), this->strides.data(), 0,
                         ACL_FORMAT_ND, this->shape.data(), this->shape.size(), this->devicePtr);
+    if (tensorPtr == nullptr) {
+        // Release the device block before failing: the fully constructed object
+        // (and its destructor) never exists, so this is the only chance to free it.
+        if (this->devicePtr != nullptr) {
+            aclrtFree(this->devicePtr);
+            this->devicePtr = nullptr;
+        }
+        throw std::runtime_error("aclCreateTensor returned null");
+    }
 }
 
 /**
@@ -86,19 +99,32 @@ NPUArray::NPUArray(const std::vector<int64_t>& shape, aclDataType acl_type) {
     // for compatibility, create an empty py::dtype object
     this->dtype = GetPyDtype(acl_type);
 
-    this->devicePtr = nullptr;
-    if (tensorByteSize > 0) {
-        auto error = aclrtMalloc(&this->devicePtr, tensorByteSize, ACL_MEM_MALLOC_HUGE_FIRST);
-        ACL_RT_CHECK(error, "aclrtMalloc");
-    }
+    // Build strides before allocating device memory: a std::bad_alloc thrown by
+    // resize() would otherwise leak the block just allocated, because a throwing
+    // constructor never reaches ~NPUArray().
     this->strides.resize(this->shape.size());
     int64_t currentStride = 1; // int64_t: auto would deduce int and truncate large shapes
     for (int64_t i = this->shape.size() - 1; i >= 0; i--) {
         this->strides[i] = currentStride;
         currentStride *= this->shape[i];
     }
+    this->devicePtr = nullptr;
+    this->tensorPtr = nullptr;
+    if (tensorByteSize > 0) {
+        auto error = aclrtMalloc(&this->devicePtr, tensorByteSize, ACL_MEM_MALLOC_HUGE_FIRST);
+        ACL_RT_CHECK(error, "aclrtMalloc");
+    }
     tensorPtr = aclCreateTensor(this->shape.data(), this->shape.size(), acl_type, this->strides.data(), 0,
                                 ACL_FORMAT_ND, this->shape.data(), this->shape.size(), this->devicePtr);
+    if (tensorPtr == nullptr) {
+        // Release the device block before failing: the fully constructed object
+        // (and its destructor) never exists, so this is the only chance to free it.
+        if (this->devicePtr != nullptr) {
+            aclrtFree(this->devicePtr);
+            this->devicePtr = nullptr;
+        }
+        throw std::runtime_error("aclCreateTensor returned null");
+    }
 }
 
 /**
