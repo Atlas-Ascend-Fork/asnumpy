@@ -31,6 +31,22 @@ int64_t CheckedMul(int64_t a, int64_t b) {
     return result;
 }
 
+
+// aclCreateTensor 失败时必须归还已分配的显存：构造/赋值中途抛异常不会执行
+// ~NPUArray()，否则 devicePtr 会泄漏并留下半残对象。
+aclTensor* CreateTensorOrThrow(const std::vector<int64_t>& shape, const std::vector<int64_t>& strides,
+                               aclDataType dtype, void*& devicePtr, const char* where) {
+    aclTensor* tensor = aclCreateTensor(shape.data(), shape.size(), dtype, strides.data(), 0, ACL_FORMAT_ND,
+                                        shape.data(), shape.size(), devicePtr);
+    if (tensor == nullptr) {
+        if (devicePtr != nullptr) {
+            aclrtFree(devicePtr);
+            devicePtr = nullptr;
+        }
+        throw std::runtime_error(fmt::format("[npu_array.cpp]({}) aclCreateTensor returned null", where));
+    }
+    return tensor;
+}
 } // namespace
 
 /**
@@ -146,8 +162,8 @@ NPUArray::NPUArray(const NPUArray& other) {
     if (tensorByteSize > 0) {
         auto error = aclrtMalloc(&this->devicePtr, tensorByteSize, ACL_MEM_MALLOC_HUGE_FIRST);
         ACL_RT_CHECK(error, "aclrtMalloc");
-        this->tensorPtr = aclCreateTensor(this->shape.data(), this->shape.size(), this->aclDtype, this->strides.data(),
-                                          0, ACL_FORMAT_ND, this->shape.data(), this->shape.size(), this->devicePtr);
+        this->tensorPtr =
+            CreateTensorOrThrow(this->shape, this->strides, this->aclDtype, this->devicePtr, "NPUArray copy ctor");
         void* srcPtr = nullptr;
         error = aclGetRawTensorAddr(other.tensorPtr, &srcPtr);
         ACL_RT_CHECK(error, "aclGetRawTensorAddr");
@@ -160,8 +176,8 @@ NPUArray::NPUArray(const NPUArray& other) {
         ACL_RT_CHECK(error, "aclrtSynchronizeDevice");
     } else {
         // zero-size array; pass nullptr as data pointer when creating tensor
-        this->tensorPtr = aclCreateTensor(this->shape.data(), this->shape.size(), this->aclDtype, this->strides.data(),
-                                          0, ACL_FORMAT_ND, this->shape.data(), this->shape.size(), nullptr);
+        this->tensorPtr = CreateTensorOrThrow(this->shape, this->strides, this->aclDtype, this->devicePtr,
+                                              "NPUArray copy ctor (zero-size)");
     }
 }
 
@@ -215,9 +231,8 @@ NPUArray& NPUArray::operator=(const NPUArray& other) {
         if (tensorByteSize > 0) {
             auto error = aclrtMalloc(&this->devicePtr, tensorByteSize, ACL_MEM_MALLOC_HUGE_FIRST);
             ACL_RT_CHECK(error, "aclrtMalloc");
-            this->tensorPtr =
-                aclCreateTensor(this->shape.data(), this->shape.size(), this->aclDtype, this->strides.data(), 0,
-                                ACL_FORMAT_ND, this->shape.data(), this->shape.size(), this->devicePtr);
+            this->tensorPtr = CreateTensorOrThrow(this->shape, this->strides, this->aclDtype, this->devicePtr,
+                                                  "NPUArray copy assignment");
             void* srcPtr = nullptr;
             error = aclGetRawTensorAddr(other.tensorPtr, &srcPtr);
             ACL_RT_CHECK(error, "aclGetRawTensorAddr");
@@ -230,9 +245,8 @@ NPUArray& NPUArray::operator=(const NPUArray& other) {
             ACL_RT_CHECK(error, "aclrtSynchronizeDevice");
         } else {
             // zero-size array; pass nullptr as data pointer when creating tensor
-            this->tensorPtr =
-                aclCreateTensor(this->shape.data(), this->shape.size(), this->aclDtype, this->strides.data(), 0,
-                                ACL_FORMAT_ND, this->shape.data(), this->shape.size(), nullptr);
+            this->tensorPtr = CreateTensorOrThrow(this->shape, this->strides, this->aclDtype, this->devicePtr,
+                                                  "NPUArray copy assignment (zero-size)");
         }
     }
     return *this;
