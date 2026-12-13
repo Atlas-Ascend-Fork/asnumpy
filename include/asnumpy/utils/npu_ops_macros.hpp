@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <asnumpy/dtypes/promote.hpp>
 #include <asnumpy/utils/acl_resource.hpp>
 #include <asnumpy/utils/status_handler.hpp>
 
@@ -36,7 +37,7 @@
         auto dtype = x.dtype;                                                                                          \
         auto result = NPUArray(shape, dtype);                                                                          \
         uint64_t workspaceSize = 0;                                                                                    \
-        aclOpExecutor* executor;                                                                                       \
+        aclOpExecutor* executor = nullptr;                                                                             \
         auto error = AclnnGetWorkspaceSizeFunc(x.tensorPtr, result.tensorPtr, &workspaceSize, &executor);              \
         ACLNN_CHECK(error, #AclnnFunc "GetWorkspaceSize");                                                             \
         EXECUTE_OP_WORKSPACE(OpName, workspaceSize, executor, AclnnFunc, #AclnnFunc);                                  \
@@ -48,13 +49,14 @@
     NPUArray OpName(const NPUArray& x1, const NPUArray& x2) {                                                          \
         LOG_DEBUG("{} start: x1_shape={}, x2_shape={}, aclDtype={}", #AclnnFunc, detail::FormatShape(x1.shape),        \
                   detail::FormatShape(x2.shape), AclDtypeName(x1.aclDtype));                                           \
-        auto shape = GetBroadcastShape(x1, x2);                                                                        \
-        auto dtype = x1.dtype;                                                                                         \
-        auto result = NPUArray(shape, dtype);                                                                          \
+        asnumpy::PromotedOperands operands(x1, x2);                                                                    \
+        const NPUArray& a = operands.x1();                                                                             \
+        const NPUArray& b = operands.x2();                                                                             \
+        auto shape = GetBroadcastShape(a, b);                                                                          \
+        auto result = NPUArray(shape, operands.common());                                                              \
         uint64_t workspaceSize = 0;                                                                                    \
-        aclOpExecutor* executor;                                                                                       \
-        auto error =                                                                                                   \
-            AclnnGetWorkspaceSizeFunc(x1.tensorPtr, x2.tensorPtr, result.tensorPtr, &workspaceSize, &executor);        \
+        aclOpExecutor* executor = nullptr;                                                                             \
+        auto error = AclnnGetWorkspaceSizeFunc(a.tensorPtr, b.tensorPtr, result.tensorPtr, &workspaceSize, &executor); \
         ACLNN_CHECK(error, #AclnnFunc "GetWorkspaceSize");                                                             \
         EXECUTE_OP_WORKSPACE(OpName, workspaceSize, executor, AclnnFunc, #AclnnFunc);                                  \
         LOG_INFO("{} completed", #AclnnFunc);                                                                          \
