@@ -72,4 +72,29 @@ Run the benchmark script from the project root:
 python examples/09_mean.py
 ```
 
-The script tests all four shapes with 40 warmup iterations and 400 test iterations each, applies a statistical trimming strategy (exclude slowest 10%, take minimum of remaining), and verifies numerical correctness against NumPy (`relative diff < 1e-4`).
+For each of the four shapes, the script runs 40 warmup iterations and 400 timed
+iterations. It excludes the slowest 10% and takes the minimum remaining time.
+
+The script compares each mean with NumPy using a strict relative error limit
+of `1e-4`. When the NumPy mean is exactly zero, it applies the same limit to
+the absolute error. Random samples come from a distribution centered at zero.
+For a small nonzero mean, even a tiny rounding difference can exceed the
+relative limit. A failed check alone does not establish an operator defect.
+
+Only verified shapes contribute to the speedup table and summary. If a shape fails
+verification or raises an exception, the script reports the failure, runs the
+remaining shapes, and exits with status 1.
+
+To repeat a run with the same inputs, set the NumPy seed before starting the
+script. For example, run the following from the project root and record the
+seed, NumPy version and device with the results.
+
+```bash
+PYTHONPATH=examples python - <<'PY'
+import runpy
+import numpy as np
+
+np.random.seed(1346)
+runpy.run_path("examples/09_mean.py", run_name="__main__")
+PY
+```
