@@ -15,7 +15,7 @@ This document contains the full performance benchmark comparing AsNumpy (NPU) ag
 <tr>
 <td><b>Processor</b></td>
 <td>Ascend 910B NPU</td>
-<td>Server CPU (AArch64) on the same machine</td>
+<td>AArch64 server CPU on the same machine (exact model not recorded)</td>
 </tr>
 <tr>
 <td><b>NPU Runtime</b></td>
@@ -44,6 +44,31 @@ This document contains the full performance benchmark comparing AsNumpy (NPU) ag
 <td colspan="2" align="center">time.perf_counter() (high-resolution)</td>
 </tr>
 </table>
+
+## Hardware-Specific Results
+
+The published numbers are observations from one historical environment, not performance guarantees for every machine. The original report did not record the exact CPU model or operating system. A Kunpeng-920 host is therefore a different baseline, not a failed reproduction of an identical setup. Because speedup is `NumPy time / AsNumpy time`, a different CPU can change the ratio even when the NPU time is unchanged.
+
+For a comparable reproduction, record the CPU model, NPU model, CANN version, OS, Python version, NumPy version, and AsNumpy version alongside the timings. Run both sides on the same host without other intensive workloads. The following commands collect the available metadata:
+
+```bash
+lscpu
+npu-smi info
+cat /usr/local/Ascend/ascend-toolkit/latest/version.cfg
+python - <<'PY'
+import platform
+
+import asnumpy as ap
+import numpy as np
+
+print("OS:", platform.platform())
+print("Python:", platform.python_version())
+print("NumPy:", np.__version__)
+print("AsNumpy:", ap.__version__)
+PY
+```
+
+Compare runs only after accounting for differences in this metadata. To obtain a directly comparable baseline, rerun the NumPy measurements on your own CPU rather than reusing the published NumPy times.
 
 ## Controlled Variables
 
