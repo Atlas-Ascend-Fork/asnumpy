@@ -43,7 +43,6 @@ NPUArray Matrix_power(const NPUArray& a, int64_t n);
  *
  * @param a First input array.
  * @param b Second input array.
- * @param dtype Target numpy dtype for the output array.
  * @return NPUArray Result of the dot product.
  * @throws std::runtime_error If ACL operation fails.
  */
@@ -61,7 +60,6 @@ NPUArray dot(const NPUArray& a, const NPUArray& b);
  *
  * @param a First input array.
  * @param b Second input array.
- * @param dtype Target numpy dtype for the output.
  * @return NPUArray A scalar (0D array) containing the dot product.
  * @throws std::runtime_error If ACL operation fails.
  */
@@ -78,7 +76,6 @@ NPUArray vdot(const NPUArray& a, const NPUArray& b);
  *
  * @param a First input array.
  * @param b Second input array.
- * @param dtype Target numpy dtype for the output.
  * @return NPUArray Result of the inner product.
  * @throws std::runtime_error If ACL operation fails or unsupported input dims.
  */
@@ -94,7 +91,6 @@ NPUArray inner(const NPUArray& a, const NPUArray& b);
  *
  * @param a First input array.
  * @param b Second input array.
- * @param dtype Target numpy dtype for the output array.
  * @return NPUArray Result of the outer product with shape (a.size, b.size).
  * @throws std::runtime_error If ACL operation fails.
  */
