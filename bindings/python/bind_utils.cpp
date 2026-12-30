@@ -17,10 +17,47 @@
 #include <asnumpy/utils/cast.hpp>
 #include <asnumpy/utils/npu_array.hpp>
 #include <algorithm>
+#include <cstdint>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <stdexcept>
 #include <utility>
+#include <vector>
+
+namespace {
+
+py::tuple BroadcastShapeVectors(const std::vector<int64_t>& shape_a, const std::vector<int64_t>& shape_b) {
+    for (int64_t dim : shape_a) {
+        if (dim < 0) {
+            throw std::invalid_argument("negative dimensions are not allowed");
+        }
+    }
+    for (int64_t dim : shape_b) {
+        if (dim < 0) {
+            throw std::invalid_argument("negative dimensions are not allowed");
+        }
+    }
+    const size_t ndim = std::max(shape_a.size(), shape_b.size());
+    py::tuple result(ndim);
+    for (size_t i = 0; i < ndim; ++i) {
+        const int64_t dim_a = i < ndim - shape_a.size() ? 1 : shape_a[i - (ndim - shape_a.size())];
+        const int64_t dim_b = i < ndim - shape_b.size() ? 1 : shape_b[i - (ndim - shape_b.size())];
+        if (dim_a != dim_b && dim_a != 1 && dim_b != 1) {
+            throw std::invalid_argument("shapes cannot be broadcast together");
+        }
+        result[i] = (dim_a == 1) ? dim_b : dim_a;
+    }
+    return result;
+}
+
+void BindBroadcastShape(pybind11::module_& utils) {
+    utils.def("broadcast_shape", &BroadcastShapeVectors, py::arg("shape_a"), py::arg("shape_b"));
+    utils.def(
+        "broadcast_shape", [](const NPUArray& a, const NPUArray& b) { return BroadcastShapeVectors(a.shape, b.shape); },
+        py::arg("a"), py::arg("b"));
+}
+
+} // namespace
 
 void bind_utils(pybind11::module_& utils) {
     pybind11::class_<NPUArray>(utils, "ndarray")
@@ -30,17 +67,16 @@ void bind_utils(pybind11::module_& utils) {
         .def(py::init<const NPUArray&>(), "Copy constructor for NPUArray")
         // Keep _move required and keyword-only: ndarray(other) selects the copy constructor, while
         // ndarray(other, _move=True) selects this consuming constructor.
-        .def(
-            py::init([](NPUArray& other, bool move) {
-                if (!move) {
-                    // The project's exception translator maps std::invalid_argument to
-                    // Python ValueError; py::value_error would be caught as std::runtime_error.
-                    throw std::invalid_argument("_move must be true for the internal consuming constructor");
-                }
-                return NPUArray(std::move(other));
-            }),
-            py::arg("other"), py::kw_only(), py::arg("_move"),
-            "Internal consuming constructor; the source must not be used afterwards")
+        .def(py::init([](NPUArray& other, bool move) {
+                 if (!move) {
+                     // The project's exception translator maps std::invalid_argument to
+                     // Python ValueError; py::value_error would be caught as std::runtime_error.
+                     throw std::invalid_argument("_move must be true for the internal consuming constructor");
+                 }
+                 return NPUArray(std::move(other));
+             }),
+             py::arg("other"), py::kw_only(), py::arg("_move"),
+             "Internal consuming constructor; the source must not be used afterwards")
         .def("to_numpy", &NPUArray::ToNumpy)
         .def_static("from_numpy", &NPUArray::FromNumpy, py::arg("host_data"))
         .def(
@@ -76,5 +112,5 @@ void bind_utils(pybind11::module_& utils) {
             }
             return byte_strides;
         });
-    utils.def("broadcast_shape", &GetBroadcastShape, py::arg("a"), py::arg("b"));
+    BindBroadcastShape(utils);
 }
