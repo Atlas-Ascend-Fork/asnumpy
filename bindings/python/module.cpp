@@ -16,9 +16,11 @@
 
 #include <algorithm>
 #include <pybind11/detail/common.h>
+#include <pybind11/gil_safe_call_once.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <stdexcept>
+#include <string>
 
 void bind_array(pybind11::module_& array);
 void bind_cann(pybind11::module_& cann);
@@ -36,14 +38,20 @@ void bind_statistics(pybind11::module_& statistics);
 void bind_nn(pybind11::module_& nn);
 } // namespace asnumpy
 
-// Global storage for CannError exception class (used by translator)
-static pybind11::object g_cann_error_cls;
+// Leak-on-exit storage for CannError exception class (avoids Py_DECREF after Py_Finalize)
+PYBIND11_CONSTINIT static pybind11::gil_safe_call_once_and_store<pybind11::object> g_cann_error_cls;
 
-PYBIND11_MODULE(_core, module) {
-    module.doc() = "*** AsNumpy Core ***";
-
+static void RegisterCannErrorAndTranslators(pybind11::module_& module) {
     // Register custom CANN error exception (subclass of RuntimeError)
-    g_cann_error_cls = pybind11::register_exception<std::runtime_error>(module, "CannError");
+    g_cann_error_cls.call_once_and_store_result([&module]() {
+        pybind11::object exc = pybind11::reinterpret_steal<pybind11::object>(
+            PyErr_NewException("asnumpy._core.CannError", PyExc_RuntimeError, nullptr));
+        if (!exc) {
+            throw pybind11::error_already_set();
+        }
+        module.add_object("CannError", exc);
+        return exc;
+    });
 
     // Register exception translators
     pybind11::register_exception_translator([](std::exception_ptr p) {
@@ -60,12 +68,17 @@ PYBIND11_MODULE(_core, module) {
             // ACL error messages contain "error ="; classify as CannError
             std::string msg = e.what();
             if (msg.find("error =") != std::string::npos) {
-                PyErr_SetObject(g_cann_error_cls.ptr(), pybind11::str(msg).ptr());
+                PyErr_SetString(g_cann_error_cls.get_stored().ptr(), msg.c_str());
             } else {
                 PyErr_SetString(PyExc_RuntimeError, msg.c_str());
             }
         }
     });
+}
+
+PYBIND11_MODULE(_core, module) {
+    module.doc() = "*** AsNumpy Core ***";
+    RegisterCannErrorAndTranslators(module);
 
     auto array = module.def_submodule("array");
     auto cann = module.def_submodule("cann");
