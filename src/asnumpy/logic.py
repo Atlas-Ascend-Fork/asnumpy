@@ -14,6 +14,8 @@
 # limitations under the License.
 # *****************************************************************************
 
+import numpy as np
+
 from ._core.logic import (
     all as _all,
 )
@@ -64,7 +66,7 @@ from ._core.logic import (
 )
 from ._types import ArrayLike, AxisLike, DTypeLike
 from ._ufunc import create_ufunc as _create_ufunc
-from .utils import _convert_dtype, _ensure_ndarray, ndarray
+from .utils import _convert_dtype, _ensure_ndarray, _ndarray, ndarray
 
 
 def _normalize_axis_arg(axis: AxisLike) -> list[int] | None:
@@ -154,17 +156,50 @@ def less_equal(x1: ArrayLike, x2: ArrayLike, dtype: DTypeLike = None) -> ndarray
     return ndarray(_less_equal(x1, x2, _convert_dtype(dtype)))
 
 
-def _equal_fallback(x1, x2, dtype=None):
-    """Fallback for equal with dtypes not in loop table (e.g. int64, float16)."""
-    return ndarray(_equal(x1, x2, _convert_dtype(dtype)))
+def _equal_scalar_value(value):
+    """Extract a Python scalar from scalar-like inputs, or None for array operands."""
+    if isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        return value.item()
+    return None
+
+
+def _equal_op(x1, x2, dtype=None):
+    """Dispatch equal for device arrays, Python/NumPy scalars, and host array-likes.
+
+    The C++ binding expects ``x1`` to be an NPUArray in both overloads, so a bare
+    scalar or host array on the left (or a NumPy scalar / 0-d array passed straight
+    to pybind) would otherwise fail overload resolution with TypeError.
+    """
+    out_dtype = _convert_dtype(dtype)
+    if out_dtype is not None and out_dtype != np.dtype(bool):
+        raise TypeError(f"equal() only supports boolean output dtype, got {out_dtype}")
+
+    x1_scalar = _equal_scalar_value(x1)
+    x2_scalar = _equal_scalar_value(x2)
+
+    if isinstance(x1, _ndarray) and x2_scalar is not None:
+        return ndarray(_equal(x1, x2_scalar, out_dtype))
+    if isinstance(x2, _ndarray) and x1_scalar is not None:
+        # Equality is symmetric, so swapping keeps the scalar on device overload.
+        return ndarray(_equal(x2, x1_scalar, out_dtype))
+
+    x1_arr = x1 if isinstance(x1, _ndarray) else _ensure_ndarray(x1)
+    if x2_scalar is not None:
+        return ndarray(_equal(x1_arr, x2_scalar, out_dtype))
+    x2_arr = x2 if isinstance(x2, _ndarray) else _ensure_ndarray(x2)
+    return ndarray(_equal(x1_arr, x2_arr, out_dtype))
 
 
 # Prototype slice: binary comparison with bool output + float+int loops (representative #4)
 equal = _create_ufunc(
     "equal",
-    (("ff->?", _equal), ("dd->?", _equal), ("ii->?", _equal)),
+    (("ff->?", _equal_op), ("dd->?", _equal_op), ("ii->?", _equal_op)),
     doc="Returns (x1 == x2) element-wise.",
-    fallback=_equal_fallback,
+    fallback=_equal_op,
 )
 
 

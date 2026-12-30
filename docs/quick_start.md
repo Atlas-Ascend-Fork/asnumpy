@@ -25,7 +25,7 @@ The key idea: **change the import, keep the rest**.
 ```python
 import numpy as np
 
-rows, cols = 20000, 20000
+rows, cols = 2000, 2000
 m1 = np.random.normal(0, 1, (rows, cols))
 m2 = np.random.normal(0, 1, (rows, cols))
 
@@ -42,7 +42,7 @@ print(result)
 import numpy as np
 import asnumpy as ap
 
-rows, cols = 20000, 20000
+rows, cols = 2000, 2000
 m1 = np.random.normal(0, 1, (rows, cols))
 m2 = np.random.normal(0, 1, (rows, cols))
 
@@ -59,6 +59,14 @@ print(result.to_numpy())
 </td>
 </tr>
 </table>
+
+Memory note: both snippets use the default `float64` dtype from `np.random.normal`.
+With the default `2000 x 2000` shape, each input array uses about 32 MB of memory,
+and two inputs plus their product take about 96 MB per side. Larger shapes grow
+quadratically: `20000 x 20000` arrays use about 3.2 GB each, so two inputs alone
+need about 6.4 GB on the host plus 6.4 GB of device copies, before counting the
+product array and runtime overhead. Adjust `rows` and `cols` to fit your available
+host and NPU memory budget.
 
 ## End-to-End Example
 
