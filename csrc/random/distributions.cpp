@@ -47,6 +47,7 @@
 #include <aclnnop/aclnn_tan.h>
 #include <aclnnop/aclnn_uniform.h>
 
+#include <cmath>
 #include <fmt/core.h>
 #include <fmt/format.h>
 #include <pybind11/attr.h>
@@ -769,7 +770,7 @@ NPUArray Geometric(float p, const std::vector<int64_t>& size) {
         throw std::runtime_error(
             fmt::format("[distributions.cpp]({}) aclGetRawTensorAddr returned null denom_data", __func__));
     }
-    float denom_val = std::log(1.0f - p);
+    float denom_val = std::log1p(-p);
     ret = aclrtMemcpy(denom_data, sizeof(float), &denom_val, sizeof(float), ACL_MEMCPY_HOST_TO_DEVICE);
     ACL_RT_CHECK(ret, "aclrtMemcpy");
 

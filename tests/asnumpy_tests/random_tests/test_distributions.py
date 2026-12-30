@@ -176,6 +176,15 @@ def test_geometric_invalid_p(p):
         ap.random.geometric(p, (2, 3))
 
 
+def test_geometric_small_probability_p():
+    """极小合法概率 p=2**-26 时 log1p(-p) 分母不应下溢为 0"""
+    p = 2.0**-26
+    result = _to_numpy(ap.random.geometric(p, (4096,)))
+    assert numpy.all(numpy.isfinite(result))
+    assert numpy.all(result >= 1.0)
+    numpy.testing.assert_array_equal(result, numpy.floor(result))
+
+
 @pytest.mark.parametrize("scale", [0.0, -1.0])
 def test_gumbel_invalid_scale(scale):
     """测试 gumbel 的非法 scale 参数"""
