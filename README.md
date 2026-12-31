@@ -78,7 +78,13 @@ export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 
 **Using uv (recommended)**
 
+`uv` is not bundled with Python; install it first if `uv --version` is not available
+(e.g. `pip install uv`, or see the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
+
 ```bash
+# Install uv (skip if already installed)
+pip install uv
+
 git clone --recursive https://gitcode.com/cann/asnumpy.git
 cd asnumpy
 uv sync
