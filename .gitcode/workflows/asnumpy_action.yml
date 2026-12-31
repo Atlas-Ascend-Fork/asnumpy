@@ -32,7 +32,7 @@ stages:
     name: PreBuild
     jobs:
       JOB_image:
-        name: Test_image
+        name: Get_image
         steps:
           - name: revise_image
             identifier: revise_image
@@ -49,7 +49,7 @@ stages:
         permissions:
           repository: read
           id-token: write
-        name: Test_PreBuild
+        name: PreBuild
         uses: cann/.gitcode/.gitcode/workflows/pre_action.yml@master
     pre:
     - type: auto
@@ -66,7 +66,7 @@ stages:
         with:
           precommit_image_version: ${{ jobs.JOB_image.outputs.precommit }}
           codecheck_image_version: ${{ jobs.JOB_image.outputs.codecheck }}
-      JOB_x86_compile:
+      JOB_Compile_Ascend_X86:
         permissions:
           repository: read
           id-token: write
@@ -77,7 +77,7 @@ stages:
           image_version: ${{ jobs.JOB_image.outputs.Compile_Ascend_X86 }}
           arch: 'x64'
           package_name: 'cann-asnumpy-linux-x86_64.whl'
-      JOB_arm_compile:
+      JOB_Compile_Ascend_ARM:
         permissions:
           repository: read
           id-token: write
@@ -100,7 +100,7 @@ stages:
   stage3:
     name: PreSmoke
     jobs:
-      A2_smoke:
+      PreSmoke_A2:
         permissions:
           repository: read
           id-token: write
@@ -137,8 +137,8 @@ stages:
               path: ${{ steps.process_checkout.outputs.path }}
           -
             name: smoke executor
+            timeout-minutes: 30
             run: |
-              export arm_run_url=${{jobs.JOB_arm_compile_ubuntu24.outputs.arm_run_url}}
               export obs_smoke_path=${{env.obs_smoke_path_A2}}
               export obs_path=${{ env.obs_path }}
               export repo_name=${{env.repo_name}}
@@ -146,6 +146,7 @@ stages:
               export WORKSPACE=${{ steps.process_checkout.outputs.path }}
               bash ${{ steps.process_checkout.outputs.path }}/pre_smoke.sh
           - name: upload
+            if: ${{ always() }}
             uses: obs-upload
             with:
               endpoint: "https://obs.cn-north-4.myhuaweicloud.com"
@@ -163,5 +164,5 @@ stages:
 post:
   jobs:
     job_post:
-      name: Test_post
+      name: PostBuild
       uses: cann/.gitcode/.gitcode/workflows/post_action.yml@master
