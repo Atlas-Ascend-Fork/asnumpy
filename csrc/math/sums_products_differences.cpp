@@ -18,6 +18,7 @@
 #include <asnumpy/utils/acl_executor.hpp>
 #include <asnumpy/utils/acl_resource.hpp>
 #include <asnumpy/utils/npu_array.hpp>
+#include <asnumpy/utils/shape_check.hpp>
 #include <asnumpy/utils/status_handler.hpp>
 
 #include <acl/acl.h>
@@ -47,10 +48,9 @@ NPUArray Prod(const NPUArray& a, int64_t axis, bool keepdims, std::optional<py::
               detail::FormatShape(a.shape), a.tensorSize, AclDtypeName(a.aclDtype), axis, keepdims);
     py::dtype outDtype = dtype.has_value() ? dtype.value() : a.dtype;
     auto shape = a.shape;
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {
@@ -111,16 +111,15 @@ NPUArray Sum(const NPUArray& a, int64_t axis, bool keepdims, std::optional<py::d
               detail::FormatShape(a.shape), a.tensorSize, AclDtypeName(a.aclDtype), axis, keepdims);
     py::dtype outDtype = dtype.has_value() ? dtype.value() : a.dtype;
     auto shape = a.shape;
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {
         shape.erase(shape.begin() + ax);
     }
-    std::vector<int64_t> tmp{axis};
+    std::vector<int64_t> tmp{ax};
     aclIntArray* axis_array = aclCreateIntArray(tmp.data(), tmp.size());
     auto result = NPUArray(shape, outDtype);
     uint64_t workspaceSize = 0;
@@ -200,10 +199,9 @@ NPUArray Nanprod(const NPUArray& a, int64_t axis, bool keepdims, std::optional<p
               detail::FormatShape(a.shape), a.tensorSize, AclDtypeName(a.aclDtype), axis, keepdims);
     py::dtype outDtype = dtype.has_value() ? dtype.value() : a.dtype;
     auto shape = a.shape;
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {
@@ -299,16 +297,15 @@ NPUArray Nansum(const NPUArray& a, int64_t axis, bool keepdims, std::optional<py
     py::dtype outDtype = dtype.has_value() ? dtype.value() : a.dtype;
     auto shape = a.shape;
     float scalar = 0.0;
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {
         shape.erase(shape.begin() + ax);
     }
-    std::vector<int64_t> tmp{axis};
+    std::vector<int64_t> tmp{ax};
     aclIntArray* axis_array = aclCreateIntArray(tmp.data(), tmp.size());
     auto result = NPUArray(shape, outDtype);
     uint64_t workspaceSize = 0;
