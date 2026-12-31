@@ -14,12 +14,13 @@
  * limitations under the License.
  *****************************************************************************/
 
-#include <asnumpy/utils/dtype_promotion.hpp>
 #include <asnumpy/utils/acl_executor.hpp>
 #include <asnumpy/utils/acl_resource.hpp>
+#include <asnumpy/utils/dtype_promotion.hpp>
 #include <asnumpy/utils/status_handler.hpp>
 
 #include <aclnnop/aclnn_cast.h>
+#include <algorithm>
 
 namespace asnumpy {
 
@@ -62,9 +63,18 @@ aclDataType PromoteUnaryFloating(aclDataType in) {
     }
 }
 
+static bool IsComplexAclDtype(aclDataType t) { return t == ACL_COMPLEX64 || t == ACL_COMPLEX128; }
+
 aclDataType PromoteBinaryFloating(aclDataType a, aclDataType b) {
     aclDataType left = IsFloatingAclDtype(a) ? a : PromoteUnaryFloating(a);
     aclDataType right = IsFloatingAclDtype(b) ? b : PromoteUnaryFloating(b);
+    const int max_rank = std::max(FloatingRank(left), FloatingRank(right));
+    if (IsComplexAclDtype(left) || IsComplexAclDtype(right)) {
+        return max_rank >= 3 ? ACL_COMPLEX128 : ACL_COMPLEX64;
+    }
+    if ((left == ACL_FLOAT16 && right == ACL_BF16) || (left == ACL_BF16 && right == ACL_FLOAT16)) {
+        return ACL_FLOAT;
+    }
     return FloatingRank(left) >= FloatingRank(right) ? left : right;
 }
 
