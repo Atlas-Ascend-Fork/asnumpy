@@ -392,6 +392,20 @@ def test_softmax_empty(xp):
     return xp.softmax(a)
 
 
+@pytest.mark.parametrize("axis", [2, 3, -4, 100])
+def test_softmax_invalid_axis(axis):
+    """测试 softmax: 越界 axis（正 / 负）必须在进入 ACL 前被拒绝
+
+    修复前负轴会与 size_t 相加回绕，且越界值先申请输出显存、再交给
+    aclnnSoftmax 报错；修复后在分配输出之前抛 ValueError。
+    """
+    import asnumpy as ap
+
+    a = ap.ndarray.from_numpy(numpy.array([[1.0, 2.0], [3.0, 4.0]], dtype=numpy.float32))
+    with pytest.raises(ValueError):
+        ap.softmax(a, axis=axis)
+
+
 # ==========================================================================
 # 7. Gelu 激活函数 (Gelu)
 # ==========================================================================
