@@ -11,6 +11,7 @@
 ![CANN](https://img.shields.io/badge/CANN-8.2RC1+-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-Ascend%20910B-green.svg)
 ![Version](https://img.shields.io/badge/version-0.2.0-brightgreen.svg)
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 [Docs](docs/) | [Installation](#installation) | [Quick Start](docs/quick_start.md) | [Examples](examples/) | [Architecture](docs/architecture.md) | [Issues](https://gitcode.com/cann/asnumpy/issues) | [OpenBOAT](https://gitcode.com/HIT1920/OpenBOAT)
 
@@ -184,7 +185,5 @@ AsNumpy is being developed and maintained by the [School of Computer Science, Ha
 <div align="center">
 
 If AsNumpy is useful to you, please give us a star.
-
-[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 </div>
