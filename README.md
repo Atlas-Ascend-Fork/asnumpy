@@ -185,4 +185,6 @@ AsNumpy is being developed and maintained by the [School of Computer Science, Ha
 
 If AsNumpy is useful to you, please give us a star.
 
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 </div>
