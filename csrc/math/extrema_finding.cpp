@@ -18,6 +18,7 @@
 #include <asnumpy/utils/acl_executor.hpp>
 #include <asnumpy/utils/acl_resource.hpp>
 #include <asnumpy/utils/npu_array.hpp>
+#include <asnumpy/utils/shape_check.hpp>
 #include <asnumpy/utils/npu_ops_macros.hpp>
 
 #include <aclnnop/aclnn_amax.h>
@@ -116,10 +117,9 @@ NPUArray Max(const NPUArray& a, int64_t axis, bool keepdims) {
     LOG_DEBUG("aclnnAmax start: input_shape={}, tensorSize={}, aclDtype={}, axis={}, keepdims={}",
               detail::FormatShape(a.shape), a.tensorSize, AclDtypeName(a.aclDtype), axis, keepdims);
     auto shape = a.shape;
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {
@@ -190,10 +190,9 @@ NPUArray Nanmax(const NPUArray& a, int64_t axis, bool keepdims) {
               detail::FormatShape(a.shape), a.tensorSize, AclDtypeName(a.aclDtype), axis, keepdims);
     auto shape = a.shape;
     auto temp = NPUArray(a.shape, a.aclDtype);
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {
@@ -298,10 +297,9 @@ NPUArray Min(const NPUArray& a, int64_t axis, bool keepdims) {
     LOG_DEBUG("aclnnAmin start: input_shape={}, tensorSize={}, aclDtype={}, axis={}, keepdims={}",
               detail::FormatShape(a.shape), a.tensorSize, AclDtypeName(a.aclDtype), axis, keepdims);
     auto shape = a.shape;
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {
@@ -372,10 +370,9 @@ NPUArray Nanmin(const NPUArray& a, int64_t axis, bool keepdims) {
               detail::FormatShape(a.shape), a.tensorSize, AclDtypeName(a.aclDtype), axis, keepdims);
     auto shape = a.shape;
     auto temp = NPUArray(a.shape, a.aclDtype);
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Validate and normalize the axis before indexing shape: an out-of-range axis
+    // would make shape[ax] = 1 / erase(begin() + ax) corrupt the heap.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
     if (keepdims) {
         shape[ax] = 1;
     } else {

@@ -18,6 +18,7 @@
 #include <asnumpy/utils/acl_executor.hpp>
 #include <asnumpy/utils/acl_resource.hpp>
 #include <asnumpy/utils/npu_array.hpp>
+#include <asnumpy/utils/shape_check.hpp>
 #include <asnumpy/utils/status_handler.hpp>
 
 #include <acl/acl.h>
@@ -39,11 +40,10 @@ NPUArray Softmax(const NPUArray& x, int64_t axis, std::optional<py::dtype> dtype
     py::dtype outDtype = dtype.has_value() ? dtype.value() : x.dtype;
     auto shape = x.shape;
 
-    // Normalize axis
-    int64_t ax = axis;
-    if (axis < 0) {
-        ax = shape.size() + axis;
-    }
+    // Normalize and validate the axis before allocating the output: the previous
+    // `shape.size() + axis` mixed size_t with a negative int64 (unsigned wrap),
+    // and an out-of-range axis was only rejected deep inside aclnnSoftmax.
+    int64_t ax = detail::NormalizeAxes({axis}, shape.size(), __func__)[0];
 
     // Output has the same shape as input
     auto result = NPUArray(shape, outDtype);

@@ -25,6 +25,7 @@
 #include <cstring>
 #include <fmt/core.h>
 #include <fmt/format.h>
+#include <memory>
 #include <stdexcept>
 #include "aclnnop/aclnn_dot.h"
 #include "aclnnop/aclnn_flatten.h"
@@ -355,18 +356,22 @@ NPUArray vdot(const NPUArray& a, const NPUArray& b) {
     std::vector<int64_t> vector_shape = {num_elements};
     std::vector<int64_t> vector_stride = {1};
 
-    aclTensor* a_1d_view =
+    // Temporary 1-D views only borrow the flattened device buffers, but they still
+    // own an aclTensor handle. Keep them in RAII holders so that an exception from
+    // NPUArray, AclWorkspace or ACLNN_CHECK below cannot skip their destruction.
+    std::unique_ptr<aclTensor, decltype(&aclDestroyTensor)> a_1d_view(
         aclCreateTensor(vector_shape.data(), vector_shape.size(), a.aclDtype, vector_stride.data(), 0, ACL_FORMAT_ND,
-                        flat_shape.data(), flat_shape.size(), a_flat.device_address());
+                        flat_shape.data(), flat_shape.size(), a_flat.device_address()),
+        &aclDestroyTensor);
     if (!a_1d_view) {
         throw std::runtime_error("[product.cpp](vdot) aclCreateTensor for a_1d_view failed");
     }
 
-    aclTensor* b_1d_view =
+    std::unique_ptr<aclTensor, decltype(&aclDestroyTensor)> b_1d_view(
         aclCreateTensor(vector_shape.data(), vector_shape.size(), b.aclDtype, vector_stride.data(), 0, ACL_FORMAT_ND,
-                        flat_shape.data(), flat_shape.size(), b_flat.device_address());
+                        flat_shape.data(), flat_shape.size(), b_flat.device_address()),
+        &aclDestroyTensor);
     if (!b_1d_view) {
-        aclDestroyTensor(a_1d_view);
         throw std::runtime_error("[product.cpp](vdot) aclCreateTensor for b_1d_view failed");
     }
 
@@ -378,7 +383,7 @@ NPUArray vdot(const NPUArray& a, const NPUArray& b) {
     {
         uint64_t workspaceSize = 0;
         aclOpExecutor* executor = nullptr;
-        ret = aclnnDotGetWorkspaceSize(a_1d_view, b_1d_view, out.tensorPtr, &workspaceSize, &executor);
+        ret = aclnnDotGetWorkspaceSize(a_1d_view.get(), b_1d_view.get(), out.tensorPtr, &workspaceSize, &executor);
         ACLNN_CHECK(ret, "aclnnDotGetWorkspaceSize");
 
         AclWorkspace workspace(workspaceSize);
@@ -388,9 +393,7 @@ NPUArray vdot(const NPUArray& a, const NPUArray& b) {
         ACLNN_CHECK(ret, "aclnnDot");
     }
 
-    // Manually destroy the created tensor views before returning
-    aclDestroyTensor(a_1d_view);
-    aclDestroyTensor(b_1d_view);
+    // The tensor views are released by their RAII holders at scope exit.
 
     // Synchronize the device to wait for computation to complete, as in the dot function
     ret = aclrtSynchronizeDevice();

@@ -31,6 +31,7 @@
 """
 
 import numpy
+import pytest
 
 from asnumpy import testing
 
@@ -257,6 +258,18 @@ def test_isinf_float_dtypes(xp, dtype):
     data = [0.0, float("inf"), float("-inf"), 1.0]
     a = _create_array(xp, data, dtype)
     return xp.isinf(a)
+
+
+@pytest.mark.parametrize("name", ["isinf", "isposinf", "isneginf"])
+@pytest.mark.parametrize("shape", [(2, 4), (), (0, 4)])
+def test_float64_infinity_predicates(name, shape):
+    import asnumpy
+
+    limit = numpy.finfo(numpy.float64).max
+    data = [numpy.inf, -numpy.inf, limit, -limit, numpy.nan, -0.0, 1e100, -1e100]
+    values = numpy.resize(numpy.array(data, dtype=numpy.float64), shape)
+    actual = getattr(asnumpy, name)(asnumpy.ndarray.from_numpy(values))
+    numpy.testing.assert_array_equal(actual.to_numpy(), getattr(numpy, name)(values), strict=True)
 
 
 # ---------- 2.4 全有限 / 全无穷 ----------

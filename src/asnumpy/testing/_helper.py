@@ -33,6 +33,8 @@ __all__ = [
 ]
 
 import functools
+import math
+import operator
 
 import numpy
 
@@ -50,12 +52,7 @@ def shaped_arange(shape, dtype=numpy.float64, order="C", xp=None, start=0):
     if xp is None:
         xp = numpy
 
-    if isinstance(shape, int):
-        shape = (shape,)
-
-    size = 1
-    for dim in shape:
-        size *= dim
+    shape, size = _sequence_shape_and_size(shape)
 
     if xp is numpy:
         arr = numpy.arange(start, start + size, dtype=dtype)
@@ -100,12 +97,7 @@ def shaped_reverse_arange(shape, dtype=numpy.float64, order="C", xp=None):
     if xp is None:
         xp = numpy
 
-    if isinstance(shape, int):
-        shape = (shape,)
-
-    size = 1
-    for dim in shape:
-        size *= dim
+    shape, size = _sequence_shape_and_size(shape)
 
     if xp is numpy:
         arr = numpy.arange(size - 1, -1, -1, dtype=dtype)
@@ -115,6 +107,13 @@ def shaped_reverse_arange(shape, dtype=numpy.float64, order="C", xp=None):
         arr = numpy.arange(size - 1, -1, -1, dtype=dtype)
         arr = arr.reshape(shape, order=order)
         return xp.ndarray.from_numpy(arr)
+
+
+def _sequence_shape_and_size(shape):
+    # Multiply Python integers so small NumPy dimensions cannot wrap the element count.
+    if isinstance(shape, (int, numpy.integer)):
+        shape = (shape,)
+    return shape, math.prod(operator.index(dim) for dim in shape)
 
 
 def assert_array_list_equal(x_list, y_list, err_msg="", verbose=True):
@@ -208,13 +207,13 @@ def generate_test_data(func):
 
 # Common test constants
 TEST_SHAPES = [
-    (),          # scalar
-    (0,),        # empty array
-    (1,),        # single element
-    (5,),        # 1-D
-    (2, 3),      # 2-D
-    (2, 3, 4),   # 3-D
-    (1, 2, 3, 4),# 4-D
+    (),  # scalar
+    (0,),  # empty array
+    (1,),  # single element
+    (5,),  # 1-D
+    (2, 3),  # 2-D
+    (2, 3, 4),  # 3-D
+    (1, 2, 3, 4),  # 4-D
 ]
 
 TEST_DTYPES = [

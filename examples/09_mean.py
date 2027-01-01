@@ -112,7 +112,7 @@ def run_test_case(
         if rel_diff < 1e-4:
             logger.info(f"Verification passed: results are consistent (relative diff: {rel_diff:.2e})")
         else:
-            logger.warning(f"Results differ (max relative diff: {rel_diff:.2e})")
+            raise ValueError(f"Mean verification failed for {shape} (error: {rel_diff:.2e})")
 
         return {
             'shape': shape,
@@ -128,7 +128,8 @@ def run_test_case(
         gc.collect()
 
 
-if __name__ == "__main__":
+def main() -> int:
+    """Run every shape and report failure when any result is missing."""
     logger.info("=" * 70)
     logger.info("README example code performance benchmark")
     logger.info("Test operation: mean (arithmetic mean)")
@@ -165,7 +166,12 @@ if __name__ == "__main__":
             import traceback
             traceback.print_exc()
 
-    # Output summary results
+    print_summary(results)
+    return 0 if len(results) == len(shapes) else 1
+
+
+def print_summary(results: list[dict]) -> None:
+    """Print the table and speedup statistics for verified shapes only."""
     print(f"{'Shape':<15} | {'Data Size':<12} | {'AsNumpy':<12} | {'NumPy':<12} | {'Speedup':<10}")
     print(f"{'':15} | {'':12} | {'(ms)':<12} | {'(ms)':<12} | {'':10}")
     print("-" * 85)
@@ -199,3 +205,7 @@ if __name__ == "__main__":
     logger.info("  • Iterations adjusted to ensure memory safety")
     logger.info("  • Uses 'mid-segment fastest speed' algorithm to showcase NPU's true compute capability")
     logger.info("=" * 70)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
