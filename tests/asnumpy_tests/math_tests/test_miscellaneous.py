@@ -115,6 +115,16 @@ def test_heaviside_basic(xp, dtype):
     return xp.heaviside(x1, x2)
 
 
+@testing.for_dtypes([numpy.int8])
+@testing.numpy_asnumpy_allclose()
+def test_heaviside_mixed_dtype_promotes(xp, dtype):
+    # numpy.result_type(int8, float16) is float16, so the output must follow the
+    # promoted dtype instead of the first operand's dtype.
+    x1 = _create_array(xp, [-1, 0, 1], dtype)
+    x2 = _create_array(xp, [0.5, 0.5, 0.5], numpy.float16)
+    return xp.heaviside(x1, x2)
+
+
 # ========== 3. 最大/最小比较 (Maximum, Minimum) ==========
 
 

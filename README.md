@@ -8,9 +8,10 @@
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
-[![CANN](https://img.shields.io/badge/CANN-8.2RC1+-orange.svg)]()
-[![Platform](https://img.shields.io/badge/platform-Ascend%20910B-green.svg)]()
-[![Version](https://img.shields.io/badge/version-0.2.0-brightgreen.svg)]()
+![CANN](https://img.shields.io/badge/CANN-8.2RC1+-orange.svg)
+![Platform](https://img.shields.io/badge/platform-Ascend%20910B-green.svg)
+![Version](https://img.shields.io/badge/version-0.2.0-brightgreen.svg)
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
 [Docs](docs/) | [Installation](#installation) | [Quick Start](docs/quick_start.md) | [Examples](examples/) | [Architecture](docs/architecture.md) | [Issues](https://gitcode.com/cann/asnumpy/issues) | [OpenBOAT](https://gitcode.com/HIT1920/OpenBOAT)
 
@@ -78,7 +79,13 @@ export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 
 **Using uv (recommended)**
 
+`uv` is not bundled with Python; install it first if `uv --version` is not available
+(e.g. `pip install uv`, or see the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
+
 ```bash
+# Install uv (skip if already installed)
+pip install uv
+
 git clone --recursive https://gitcode.com/cann/asnumpy.git
 cd asnumpy
 uv sync

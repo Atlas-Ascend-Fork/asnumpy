@@ -92,6 +92,7 @@ master ─── PR_A ─── PR_B ─── PR_C ─── PR_D ─── PR_
 | Branch | Purpose | Lifetime |
 |--------|---------|----------|
 | `master` | Main branch. All feature PRs merge here. | Permanent |
+| `integration/<batch-or-topic>` | Temporary integration branch for a coordinated batch, release preparation, or PRs needing maintainer/committer intervention. | Per batch/cycle |
 | `feature/<name>` | Develop a new feature or enhancement. | Short-lived |
 | `fix/<name>` | Fix a bug. | Short-lived |
 | `release/vX.Y.Z` | Stabilize and test a release. | Per release |
@@ -153,15 +154,22 @@ When a bug is fixed on a release branch, the fix must be brought back to `master
 
 ### 3.4 Merge Strategy
 
-**Always use merge commits. Never squash.**
+Normal pull requests target `master` and are merged with **Squash Merge** on GitCode so that each PR becomes one logical commit on `master`. When a coordinated batch, release preparation, or a PR needs maintainer/committer intervention, use a temporary integration branch instead.
 
-```bash
-# When merging PRs on the platform, select "Merge" (not "Squash and merge").
-# When merging locally:
-git merge --no-ff feature/my-feature
-```
+| Scenario | Merge method |
+|----------|--------------|
+| Normal PR → `master` | **Squash Merge** on GitCode |
+| Component PR → `integration/<batch-or-topic>` | **Regular merge commit** (`git merge --no-ff`); do not squash |
+| Final integration PR → `master` | **Squash Merge** on GitCode |
 
-**Rationale:** Squash merges create a new commit that discards the original commit history and authorship. This breaks contribution statistics on the repository homepage and makes it harder to trace changes back to their original authors. Merge commits preserve the full history and ensure every contributor is properly credited.
+Rules for integration branches:
+
+- Create the integration branch from the latest `master` for each batch or release cycle, and delete it after the final PR is merged. Do not keep a long-lived integration branch that must be synchronized repeatedly with a squashed `master`.
+- Integrate component PRs with regular merge commits so their original commits remain ancestors of the target branch. GitCode can then recognize the component PRs as merged and preserve their history and author attribution.
+- Do **not** squash, cherry-pick, or rebase the original component PR commits when integrating them. Rewriting those commits can leave the original PR open with an empty diff and out of sync with the integration branch.
+- Maintainers and committers may push follow-up fixes directly to the integration branch and resolve conflicts with merge commits, while keeping the original PR commits intact.
+- After validation, open one final PR from the integration branch to `master` and use **Squash Merge only for that final PR**. In the final PR description, list the integrated PRs, validation scope, and responsible maintainers/committers.
+- When the final squash commit must credit multiple contributors, list them with `Co-authored-by:` trailers in the commit message and/or PR description.
 
 ### 3.5 Branch Naming Conventions
 
@@ -171,6 +179,7 @@ git merge --no-ff feature/my-feature
 | `fix/<name>` | `fix/incorrect-signbit` | Bug fix |
 | `release/vX.Y.Z` | `release/v0.3.0` | Release stabilization |
 | `hotfix/<name>` | `hotfix/backport-signbit-fix` | Backported fix from a release branch |
+| `integration/<batch-or-topic>` | `integration/2027-01` | Temporary integration branch for a coordinated batch or release cycle |
 
 Use lowercase kebab-case for branch names. Keep names concise but descriptive.
 
@@ -185,6 +194,8 @@ CI/CD pipelines are triggered by events, not by branch types. Configure the foll
 | Tag created (`vX.Y.Z`) | CD | Build release artifacts, publish packages |
 
 No additional CI configuration is needed for `feature/`, `fix/`, or `hotfix/` branches. As long as the PR targets `master`, CI will run regardless of the source branch name.
+
+Temporary integration branches follow the same PR review and CI flow. Until branch-specific lightweight checks are configured, maintainers/committers must ensure the final integration PR passes the full CI gate and record the validation scope in its description.
 
 ### 3.7 Contributor Workflow
 
@@ -226,8 +237,9 @@ git push fork fix/signbit-error
 
 #### Key Points
 
-- **One PR per change.** Always create a PR directly from the working branch to `master`. There is no need for a two-step PR process (e.g., PR to a fix branch, then PR from fix branch to master).
-- **All code changes go through PR.** No direct pushes to `master`.
+- **One PR per change.** Normal PRs target `master` directly. Only PRs selected for a coordinated batch, release preparation, or maintainer/committer intervention target a temporary `integration/<batch-or-topic>` branch; the final integration PR then targets `master`.
+- **All code changes go through PR.** No direct pushes to `master`. Maintainers/committers may push follow-up commits directly to a temporary integration branch.
+- **Commit email binding.** Make sure the email used in your Git commits is bound to your GitCode account so author attribution stays correct after Squash Merge.
 - **All PRs go through CI and code review.** Regardless of whether the contributor is a team member or an external contributor.
 
 ### 3.8 Commit Hygiene and Review Norms
@@ -272,12 +284,14 @@ git push --force  # Update the remote branch after rebase
 
 | Aspect | Who is responsible | What happens |
 |--------|--------------------|--------------|
-| Disable platform-level squash | Platform setting | Prevents loss of author attribution |
-| Merge commit strategy | Platform setting | Preserves full commit history and contribution stats |
+| Direct PRs to `master` | Platform setting | Squash Merge: one logical commit per PR on `master` |
+| Component PRs to integration branch | Maintainer/committer | Regular merge commits preserve original commits, PR status, and author attribution |
+| Final integration PR to `master` | Maintainer/committer | Squash Merge only for the final aggregated PR |
+| Contributor attribution | Contributor/reviewer | Bind commit email to the GitCode account; use `Co-authored-by:` trailers where needed |
 | Commit cleanup (squash trivial commits) | Contributor (local) | Ensures meaningful commit history |
 | Enforce commit quality | Reviewer | Ensures PRs have clean, organized commits |
 
-> **Summary:** The platform is configured to always use merge commits and disallow squash to preserve authorship. Contributors are responsible for keeping their own commit history clean and meaningful. Reviewers enforce this standard during code review.
+> **Summary:** Normal PRs are squash-merged to keep `master` compact. Component PRs are merged into temporary integration branches with regular merge commits to preserve PR history, author attribution, and GitCode's ability to mark the original PR as merged. The final integration PR is squash-merged to `master`, with the integrated PRs and validation scope recorded in its description.
 
 ---
 
